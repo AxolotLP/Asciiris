@@ -1,6 +1,6 @@
 [package]
 name = "asciiris"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 description = "Shows your webcam as live ASCII, also as a virtual camera"
 license-file = "LICENSE"

@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use crate::axolotl;
 use crate::convert::{self, Levels, Rgb, Settings};
+use crate::device::{Announcement, Device};
 
 /// Size at which sources are read; the character grid is coarser anyway
 const W: usize = 640;
@@ -237,13 +238,17 @@ pub struct Sink {
     frames: Option<SyncSender<Arc<Rgb>>>,
     thread: JoinHandle<Result<(), String>>,
     size: (usize, usize),
+    announcement: Option<Announcement>,
 }
 
 impl Sink {
-    pub fn camera(path: &Path, size: (usize, usize)) -> Result<Self, String> {
+    pub fn camera(device: &Device, size: (usize, usize)) -> Result<Self, String> {
         let mut cmd = Self::input(size, &["-framerate", FPS]);
-        cmd.args(["-f", "v4l2", "-pix_fmt", "yuv420p"]).arg(path);
-        Self::start(cmd, size)
+        cmd.args(["-f", "v4l2", "-pix_fmt", "yuv420p"])
+            .arg(&device.path);
+        let mut sink = Self::start(cmd, size)?;
+        sink.announcement = Some(Announcement::start(device));
+        Ok(sink)
     }
 
     pub fn recording(path: &Path, size: (usize, usize)) -> Result<Self, String> {
@@ -291,6 +296,7 @@ impl Sink {
             frames: Some(tx),
             thread,
             size,
+            announcement: None,
         })
     }
 
@@ -310,6 +316,7 @@ impl Sink {
 
     /// Waits until everything has been written
     pub fn close(mut self) -> Result<(), String> {
+        self.announcement = None;
         self.frames = None;
         self.thread.join().unwrap_or_else(|_| Err(String::new()))
     }

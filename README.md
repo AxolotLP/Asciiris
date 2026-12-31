@@ -36,6 +36,8 @@ program. If the module is missing, install it first, for example:
 | Arch, Manjaro | `v4l2loopback-dkms` and the headers of your kernel |
 | Fedora | `akmod-v4l2loopback` from RPM Fusion |
 
+Asciiris also announces the camera to PipeWire (with `pw-cli`), because some programs such as Discord only look there.
+
 To switch it on by hand: `sudo modprobe v4l2loopback exclusive_caps=1 card_label=Asciiris`
 
 ## Status

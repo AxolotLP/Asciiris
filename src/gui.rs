@@ -249,7 +249,7 @@ impl App {
             self.dialog = Some(Dialog::SetUp);
             return;
         };
-        match Sink::camera(&d.path, SIZES[self.form.size].1) {
+        match Sink::camera(&d, SIZES[self.form.size].1) {
             Ok(s) => {
                 *self.shared.camera.lock().unwrap() = Some(s);
                 self.say(texts().cam_hint.replace("{name}", &d.name), None);
