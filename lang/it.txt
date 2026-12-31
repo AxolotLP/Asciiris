@@ -54,3 +54,5 @@ setup_failed = Impossibile attivare la fotocamera virtuale. Probabilmente il mod
 err_source = Nessuna immagine da questa sorgente
 err_camera = La fotocamera virtuale si è fermata
 retry = Fai clic per riprovare
+menu_add = Aggiungi al menu delle app
+menu_added = Aggiunta al menu delle app. L’icona apparirà al prossimo avvio.

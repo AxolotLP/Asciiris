@@ -54,3 +54,5 @@ setup_failed = Sanal kamera etkinleştirilemedi. “v4l2loopback” modülü bü
 err_source = Bu kaynaktan görüntü gelmiyor
 err_camera = Sanal kamera durdu
 retry = Yeniden denemek için tıklayın
+menu_add = Uygulama menüsüne ekle
+menu_added = Uygulama menüsüne eklendi. Simge bir sonraki başlatmada görünür.

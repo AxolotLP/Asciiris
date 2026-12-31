@@ -54,3 +54,5 @@ setup_failed = Det virtuelle kameraet kunne ikke slås på. Modulen «v4l2loopba
 err_source = Ikke noe bilde fra denne kilden
 err_camera = Det virtuelle kameraet har stoppet
 retry = Klikk for å prøve igjen
+menu_add = Legg til i appmenyen
+menu_added = Lagt til i appmenyen. Ikonet vises neste gang appen startes.

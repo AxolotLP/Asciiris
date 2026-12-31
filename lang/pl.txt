@@ -54,3 +54,5 @@ setup_failed = Nie udało się włączyć wirtualnej kamery. Prawdopodobnie modu
 err_source = Brak obrazu z tego źródła
 err_camera = Wirtualna kamera została zatrzymana
 retry = Kliknij, aby spróbować ponownie
+menu_add = Dodaj do menu aplikacji
+menu_added = Dodano do menu aplikacji. Ikona pojawi się przy następnym uruchomieniu.

@@ -54,3 +54,5 @@ setup_failed = Não foi possível ativar a câmara virtual. Provavelmente o mód
 err_source = Esta fonte não dá imagem
 err_camera = A câmara virtual parou
 retry = Clique para tentar novamente
+menu_add = Adicionar ao menu de aplicações
+menu_added = Adicionado ao menu de aplicações. O ícone aparece no próximo arranque.

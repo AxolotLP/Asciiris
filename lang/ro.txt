@@ -54,3 +54,5 @@ setup_failed = Camera virtuală nu a putut fi activată. Probabil modulul „v4l
 err_source = Nicio imagine de la această sursă
 err_camera = Camera virtuală s-a oprit
 retry = Clic pentru a încerca din nou
+menu_add = Adaugă în meniul de aplicații
+menu_added = Adăugat în meniul de aplicații. Pictograma apare la următoarea pornire.

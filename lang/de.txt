@@ -54,3 +54,5 @@ setup_failed = Die virtuelle Kamera ließ sich nicht einschalten. Vermutlich ist
 err_source = Kein Bild von dieser Quelle
 err_camera = Die virtuelle Kamera wurde beendet
 retry = Zum erneuten Versuch klicken
+menu_add = Zum App-Menü hinzufügen
+menu_added = Zum App-Menü hinzugefügt. Das Icon erscheint beim nächsten Start.

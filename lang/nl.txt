@@ -54,3 +54,5 @@ setup_failed = De virtuele camera kon niet worden ingeschakeld. Waarschijnlijk i
 err_source = Geen beeld van deze bron
 err_camera = De virtuele camera is gestopt
 retry = Klik om het opnieuw te proberen
+menu_add = Toevoegen aan app-menu
+menu_added = Toegevoegd aan het app-menu. Het pictogram verschijnt bij de volgende start.

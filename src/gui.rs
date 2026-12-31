@@ -10,6 +10,7 @@ use eframe::egui::{self, Align, Align2, Color32, Key, Layout, RichText, Sense, T
 use eframe::egui::{TextureOptions, ViewportCommand, vec2};
 
 use crate::convert::{self, CHARSETS, Rgb, Settings};
+use crate::desktop::Menu;
 use crate::device::{self, Device};
 use crate::dnd;
 use crate::lang::{self, LANGUAGES, texts};
@@ -127,6 +128,8 @@ pub struct App {
     dialog: Option<Dialog>,
     status: Option<(String, Option<PathBuf>, Instant)>,
     listener: Option<dnd::Listener>,
+    /// Set when there is no menu entry yet
+    pub menu: Option<Menu>,
 }
 
 impl App {
@@ -180,6 +183,7 @@ impl App {
             dialog: None,
             status: None,
             listener,
+            menu: Menu::find().filter(Menu::is_missing),
         };
         app.start(source);
         app
@@ -579,7 +583,15 @@ impl App {
                 ..Form::default()
             };
         }
+        // Below the other button, so that one does not move under the mouse
+        let add = self.menu.is_some() && ui.button(&t.menu_add).clicked();
         self.apply();
+        if add && let Some(menu) = self.menu.take() {
+            match menu.add() {
+                Ok(()) => self.say(&texts().menu_added, None),
+                Err(e) => self.dialog = Some(Dialog::Error(format!("{}\n\n{e}", t.err_save))),
+            }
+        }
     }
 
     fn output(&mut self, ui: &mut egui::Ui) {

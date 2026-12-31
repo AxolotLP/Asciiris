@@ -54,3 +54,5 @@ setup_failed = Den virtuella kameran kunde inte slås på. Troligen är modulen 
 err_source = Ingen bild från den här källan
 err_camera = Den virtuella kameran har stoppats
 retry = Klicka för att försöka igen
+menu_add = Lägg till i appmenyn
+menu_added = Tillagd i appmenyn. Ikonen visas nästa gång appen startas.

@@ -54,3 +54,5 @@ setup_failed = Virtuaalikameraa ei voitu ottaa käyttöön. Moduulia ”v4l2loop
 err_source = Tästä lähteestä ei tule kuvaa
 err_camera = Virtuaalikamera on pysähtynyt
 retry = Yritä uudelleen napsauttamalla
+menu_add = Lisää sovellusvalikkoon
+menu_added = Lisätty sovellusvalikkoon. Kuvake näkyy seuraavalla käynnistyskerralla.

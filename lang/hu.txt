@@ -54,3 +54,5 @@ setup_failed = A virtuális kamerát nem sikerült bekapcsolni. Valószínűleg 
 err_source = Nem érkezik kép ebből a forrásból
 err_camera = A virtuális kamera leállt
 retry = Kattints az újrapróbáláshoz
+menu_add = Hozzáadás az alkalmazásmenühöz
+menu_added = Hozzáadva az alkalmazásmenühöz. Az ikon a következő indításkor jelenik meg.

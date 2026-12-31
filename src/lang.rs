@@ -37,6 +37,7 @@ texts! {
     err_save filter_all source test_picture open_video videos starting size
     mirror cam_on cam_off cam_hint photo record record_stop saving
     saved_as fullscreen setup_text setup_ok setup_failed err_source err_camera retry
+    menu_add menu_added
 }
 
 /// Code, native name, texts

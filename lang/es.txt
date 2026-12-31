@@ -54,3 +54,5 @@ setup_failed = No se pudo activar la cámara virtual. Probablemente el módulo �
 err_source = Esta fuente no da imagen
 err_camera = La cámara virtual se ha detenido
 retry = Haz clic para reintentar
+menu_add = Añadir al menú de aplicaciones
+menu_added = Añadido al menú de aplicaciones. El icono aparecerá en el próximo inicio.

@@ -54,3 +54,5 @@ setup_failed = The virtual camera could not be switched on. The module “v4l2lo
 err_source = No picture from this source
 err_camera = The virtual camera has stopped
 retry = Click to try again
+menu_add = Add to app menu
+menu_added = Added to the app menu. The icon appears the next time you start the app.

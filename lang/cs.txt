@@ -54,3 +54,5 @@ setup_failed = Virtuální kameru se nepodařilo zapnout. Modul „v4l2loopback�
 err_source = Z tohoto zdroje nepřichází obraz
 err_camera = Virtuální kamera se zastavila
 retry = Kliknutím to zkusíte znovu
+menu_add = Přidat do nabídky aplikací
+menu_added = Přidáno do nabídky aplikací. Ikona se objeví při příštím spuštění.

@@ -24,6 +24,8 @@ chmod +x Asciiris-x86_64.AppImage
 ./Asciiris-x86_64.AppImage
 ```
 
+The button "Add to app menu" creates a menu entry, so the app also gets its icon in the task bar.
+
 ## Virtual camera
 
 Other programs can only see the ASCII picture through the Linux module `v4l2loopback`. If it is installed, Asciiris
