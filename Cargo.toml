@@ -1,0 +1,35 @@
+[package]
+name = "asciiris"
+version = "1.0.0"
+edition = "2024"
+description = "Shows your webcam as live ASCII, also as a virtual camera"
+license-file = "LICENSE"
+repository = "https://github.com/AxolotLP/Asciiris"
+publish = false
+
+[dependencies]
+ab_glyph = "0.2.33"
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "wayland", "x11", "default_fonts", "accesskit"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+libc = "0.2"
+raw-window-handle = "0.6"
+rayon = "1.12.0"
+rfd = "0.18.0"
+wayland-backend = { version = "0.3.17", features = ["client_system", "dlopen"] }
+wayland-client = "0.31.15"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+egui_kittest = { version = "0.38.1", features = ["eframe", "wgpu"] }
+egui = "0.38.1"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[profile.dev]
+opt-level = 2
+debug = "line-tables-only"
+
+[lints.clippy]
+chunks_exact_to_as_chunks = "allow"
