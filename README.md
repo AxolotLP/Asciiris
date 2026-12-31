@@ -42,8 +42,8 @@ To switch it on by hand: `sudo modprobe v4l2loopback exclusive_caps=1 card_label
 
 ## Status
 
-Asciiris was developed on a computer **without a camera**. The virtual camera has been tested as an output and also as
-a stand-in for a webcam, but no real webcam has been tried yet. Please
+Asciiris was developed on a computer **without a camera**. The virtual camera works in Discord and has also been
+tested as a stand-in for a webcam, but no real webcam has been tried yet. Please
 [report](https://github.com/AxolotLP/Asciiris/issues) how it works with yours.
 
 ## Building
