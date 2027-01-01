@@ -10,10 +10,7 @@ use std::time::{Duration, Instant};
 
 use crate::axolotl;
 use crate::convert::{self, Levels, Rgb, Settings};
-#[cfg(target_os = "linux")]
-use crate::device::Announcement;
 use crate::device::Device;
-#[cfg(not(target_os = "linux"))]
 use crate::feed::Feed;
 use crate::system;
 
@@ -139,14 +136,8 @@ impl Worker {
         let mut error = String::new();
         // Most cameras only reach a high frame rate with MJPEG, but not all of them offer it
         let size = ["-framerate", FPS, "-video_size", "1280x720"];
-        let (system, mjpeg): (_, &[&str]) = if cfg!(windows) {
-            ("dshow", &["-vcodec", "mjpeg"])
-        } else if cfg!(target_os = "macos") {
-            ("avfoundation", &[])
-        } else {
-            ("v4l2", &["-input_format", "mjpeg"])
-        };
-        let last: &[&str] = if cfg!(windows) { &[] } else { &size[..2] };
+        let (system, mjpeg): (_, &[&str]) = ("avfoundation", &[]);
+        let last: &[&str] = &size[..2];
         for options in [&[mjpeg, &size].concat()[..], &size, last] {
             let mut cmd = ffmpeg();
             cmd.args(["-fflags", "nobuffer", "-f", system])
@@ -242,22 +233,9 @@ pub struct Sink {
     frames: Option<SyncSender<Arc<Rgb>>>,
     thread: JoinHandle<Result<(), String>>,
     size: (usize, usize),
-    #[cfg(target_os = "linux")]
-    announcement: Option<Announcement>,
 }
 
 impl Sink {
-    #[cfg(target_os = "linux")]
-    pub fn camera(device: &Device, size: (usize, usize)) -> Result<Self, String> {
-        let mut cmd = Self::input(size, &["-framerate", FPS]);
-        cmd.args(["-f", "v4l2", "-pix_fmt", "yuv420p"])
-            .arg(&device.path);
-        let mut sink = Self::start(cmd, size)?;
-        sink.announcement = Some(Announcement::start(device));
-        Ok(sink)
-    }
-
-    #[cfg(not(target_os = "linux"))]
     pub fn camera(_: &Device, size: (usize, usize)) -> Result<Self, String> {
         let mut feed = Feed::open(size)?;
         let (tx, rx) = sync_channel::<Arc<Rgb>>(2);
@@ -314,8 +292,6 @@ impl Sink {
             frames: Some(tx),
             thread,
             size,
-            #[cfg(target_os = "linux")]
-            announcement: None,
         })
     }
 
@@ -335,10 +311,6 @@ impl Sink {
 
     /// Waits until everything has been written
     pub fn close(mut self) -> Result<(), String> {
-        #[cfg(target_os = "linux")]
-        {
-            self.announcement = None;
-        }
         self.frames = None;
         self.thread.join().unwrap_or_else(|_| Err(String::new()))
     }

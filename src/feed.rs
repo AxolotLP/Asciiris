@@ -1,10 +1,8 @@
-//! Sends pictures to the virtual camera of OBS Studio (Windows and macOS).
+//! Sends pictures to the virtual camera of OBS Studio (macOS).
 use rayon::prelude::*;
 
 use crate::convert::Rgb;
 
-#[cfg_attr(windows, path = "feed_windows.rs")]
-#[cfg_attr(target_os = "macos", path = "feed_macos.rs")]
 mod target;
 pub use target::{Feed, exists};
 
@@ -46,47 +44,6 @@ fn nv12(im: &Rgb, y: Plane, uv: Plane) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Needs OBS Studio. Another program reads what we send
-    #[test]
-    #[ignore = "needs OBS Studio"]
-    fn other_programs_see_the_picture() {
-        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-        assert!(exists(), "OBS Virtual Camera is not installed");
-        let (w, h) = (1280, 720);
-        let mut feed = Feed::open((w, h)).unwrap();
-        assert!(Feed::open((w, h)).is_err(), "only one may send");
-        let im = Rgb {
-            w,
-            h,
-            data: [200, 60, 20].repeat(w * h),
-        };
-        let stop = AtomicBool::new(false);
-        let out = std::thread::scope(|s| {
-            s.spawn(|| {
-                while !stop.load(Relaxed) {
-                    feed.push(&im).unwrap();
-                    std::thread::sleep(std::time::Duration::from_millis(33));
-                }
-            });
-            let mut cmd = crate::system::ffmpeg();
-            cmd.args(["-nostdin", "-v", "error", "-f", "dshow", "-t", "3"])
-                .args(["-i", "video=OBS Virtual Camera"])
-                .args(["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]);
-            let out = cmd.output().unwrap();
-            stop.store(true, Relaxed);
-            out
-        });
-        let errors = String::from_utf8_lossy(&out.stderr);
-        let size = w * h * 3;
-        assert!(out.stdout.len() >= size * 30, "{errors}");
-        let last = &out.stdout[out.stdout.len() - size..];
-        let middle = &last[size / 2 + w * 3 / 2..][..3];
-        for (got, want) in middle.iter().zip([200i32, 60, 20]) {
-            // The color matrix is up to the reader
-            assert!((i32::from(*got) - want).abs() < 25, "{middle:?}");
-        }
-    }
 
     #[test]
     fn colors() {

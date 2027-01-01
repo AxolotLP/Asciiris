@@ -9,10 +9,7 @@ use eframe::egui::{self, Align, Align2, Color32, Key, Layout, RichText, Sense, T
 use eframe::egui::{TextureOptions, ViewportCommand, vec2};
 
 use crate::convert::{self, CHARSETS, Rgb, Settings};
-use crate::desktop::Menu;
 use crate::device::{self, Device};
-#[cfg(target_os = "linux")]
-use crate::dnd;
 use crate::lang::{self, LANGUAGES, texts};
 use crate::system::{self, show_file, user_dir};
 use crate::video::{Engine, Frame, Shared, Sink, Source};
@@ -93,11 +90,8 @@ impl Form {
 enum Msg {
     Open(PathBuf),
     DialogClosed,
-    #[cfg(target_os = "linux")]
-    Hover(bool),
     Cameras(Vec<Device>),
     Saved(Result<PathBuf, String>),
-    SetUp(Result<bool, String>),
 }
 
 enum Dialog {
@@ -126,16 +120,11 @@ pub struct App {
     /// File and start time of the current recording
     recording: Option<(PathBuf, Instant)>,
     saving: bool,
-    setting_up: bool,
     file_dialog: bool,
     hover: bool,
     fullscreen: bool,
     dialog: Option<Dialog>,
     status: Option<(String, Option<PathBuf>, Instant)>,
-    #[cfg(target_os = "linux")]
-    listener: Option<dnd::Listener>,
-    /// Set when there is no menu entry yet
-    pub menu: Option<Menu>,
 }
 
 impl App {
@@ -143,29 +132,8 @@ impl App {
         let (tx, rx) = channel();
         let ctx = cc.egui_ctx.clone();
         style(&ctx);
-        #[cfg(target_os = "linux")]
-        let listener = wayland_display(cc).and_then(|display| {
-            let (tx, ctx) = (tx.clone(), ctx.clone());
-            // SAFETY: the window owns the connection, on_exit stops the listener before it goes
-            unsafe {
-                dnd::Listener::new(display, move |e| {
-                    _ = match e {
-                        dnd::Event::Hover(h) => tx.send(Msg::Hover(h)),
-                        dnd::Event::Files(f) => match f.into_iter().next() {
-                            Some(p) => tx.send(Msg::Open(p)),
-                            None => Ok(()),
-                        },
-                    };
-                    ctx.request_repaint();
-                })
-            }
-        });
         // Elsewhere this takes too long to wait for it
-        let cameras = if cfg!(target_os = "linux") {
-            device::cameras()
-        } else {
-            Vec::new()
-        };
+        let cameras: Vec<Device> = Vec::new();
         let source = match (file, cameras.first()) {
             (Some(f), _) => Source::Video(f),
             (None, Some(c)) => Source::Camera(c.path.clone()),
@@ -179,7 +147,7 @@ impl App {
             mirror: true,
             original: false,
             cameras,
-            first: !cfg!(target_os = "linux"),
+            first: true,
             paths: device::paths(),
             looked: Instant::now(),
             source: source.clone(),
@@ -189,15 +157,11 @@ impl App {
             texture: None,
             recording: None,
             saving: false,
-            setting_up: false,
             file_dialog: false,
             hover: false,
             fullscreen: false,
             dialog: None,
             status: None,
-            #[cfg(target_os = "linux")]
-            listener,
-            menu: Menu::find().filter(Menu::is_missing),
         };
         app.start(source);
         if app.first {
@@ -327,8 +291,6 @@ impl App {
                 self.start(Source::Video(p));
             }
             Msg::DialogClosed => self.file_dialog = false,
-            #[cfg(target_os = "linux")]
-            Msg::Hover(h) => self.hover = h,
             Msg::Cameras(list) => {
                 self.cameras = list;
                 if std::mem::take(&mut self.first)
@@ -348,20 +310,6 @@ impl App {
                     }
                     Err(e) => {
                         let text = format!("{}\n\n{e}", texts().err_save);
-                        self.dialog = Some(Dialog::Error(text));
-                    }
-                }
-            }
-            Msg::SetUp(r) => {
-                self.setting_up = false;
-                match r {
-                    Ok(true) => {
-                        self.dialog = None;
-                        self.start_camera();
-                    }
-                    Ok(false) => self.dialog = None,
-                    Err(e) => {
-                        let text = format!("{}\n\n{e}", texts().setup_failed);
                         self.dialog = Some(Dialog::Error(text));
                     }
                 }
@@ -615,15 +563,7 @@ impl App {
                 ..Form::default()
             };
         }
-        // Below the other button, so that one does not move under the mouse
-        let add = self.menu.is_some() && ui.button(&t.menu_add).clicked();
         self.apply();
-        if add && let Some(menu) = self.menu.take() {
-            match menu.add() {
-                Ok(()) => self.say(&texts().menu_added, None),
-                Err(e) => self.dialog = Some(Dialog::Error(format!("{}\n\n{e}", t.err_save))),
-            }
-        }
     }
 
     fn output(&mut self, ui: &mut egui::Ui) {
@@ -739,26 +679,20 @@ impl App {
                     close = ui.button("OK").clicked();
                 }
                 Dialog::SetUp => {
-                    let (text, ok) = if cfg!(target_os = "linux") {
-                        (&t.setup_text, &t.setup_ok)
-                    } else {
-                        (&t.obs_text, &t.obs_open)
-                    };
+                    let (text, ok) = (&t.obs_text, &t.obs_open);
                     ui.label(text);
                     ui.add_space(10.0);
-                    ui.add_enabled_ui(!self.setting_up, |ui| {
-                        ui.horizontal(|ui| {
-                            set_up = ui.button(ok).clicked();
-                            close = ui.button(&t.cancel).clicked();
-                        });
+                    ui.horizontal(|ui| {
+                        set_up = ui.button(ok).clicked();
+                        close = ui.button(&t.cancel).clicked();
                     });
                 }
             }
         });
         if set_up {
-            self.setting_up = true;
-            self.background(|| Msg::SetUp(device::set_up()));
-        } else if close || (modal.should_close() && !self.setting_up) {
+            device::set_up();
+            self.dialog = None;
+        } else if close || modal.should_close() {
             self.dialog = None;
         }
     }
@@ -790,10 +724,6 @@ impl eframe::App for App {
             // Finish the recording properly before the program ends
             let sink = sink.lock().unwrap().take();
             _ = sink.map(Sink::close);
-        }
-        #[cfg(target_os = "linux")]
-        {
-            self.listener = None;
         }
     }
 }
@@ -878,15 +808,6 @@ fn globe(ui: &mut egui::Ui) -> egui::Response {
     ));
     paint.hline(c.x - r..=c.x + r, c.y, line);
     response
-}
-
-#[cfg(target_os = "linux")]
-fn wayland_display(cc: &eframe::CreationContext) -> Option<*mut std::ffi::c_void> {
-    use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
-    match cc.display_handle().ok()?.as_raw() {
-        RawDisplayHandle::Wayland(h) => Some(h.display.as_ptr()),
-        _ => None,
-    }
 }
 
 fn style(ctx: &egui::Context) {
