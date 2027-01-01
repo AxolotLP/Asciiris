@@ -56,5 +56,3 @@ err_camera = La cámara virtual se ha detenido
 retry = Haz clic para reintentar
 menu_add = Añadir al menú de aplicaciones
 menu_added = Añadido al menú de aplicaciones. El icono aparecerá en el próximo inicio.
-obs_text = Los demás programas solo ven la imagen ASCII a través de una cámara virtual. Asciiris usa la de la aplicación gratuita OBS Studio.\n\nInstala OBS Studio, pulsa allí una vez «Iniciar cámara virtual» y ciérralo. Después vuelve a intentarlo aquí.
-obs_open = Obtener OBS Studio

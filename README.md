@@ -1,5 +1,7 @@
 # Asciiris
 
+> This branch contains only the code for Linux. It is made from the branch `main` with `packaging/only.py`.
+
 Your webcam as live ASCII, also as a virtual camera for Discord, Zoom and others. Runs on Linux, Windows and macOS.
 
 ![Asciiris showing a waving axolotl made of characters](docs/screenshot.png)

@@ -56,5 +56,3 @@ err_camera = Virtuaalikamera on pysähtynyt
 retry = Yritä uudelleen napsauttamalla
 menu_add = Lisää sovellusvalikkoon
 menu_added = Lisätty sovellusvalikkoon. Kuvake näkyy seuraavalla käynnistyskerralla.
-obs_text = Muut ohjelmat näkevät ASCII-kuvan vain virtuaalikameran kautta. Asciiris käyttää ilmaisen OBS Studio -sovelluksen kameraa.\n\nAsenna OBS Studio, napsauta siellä kerran ”Käynnistä virtuaalikamera” ja sulje se. Yritä sitten täällä uudelleen.
-obs_open = Hanki OBS Studio

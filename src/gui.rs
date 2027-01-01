@@ -11,7 +11,6 @@ use eframe::egui::{TextureOptions, ViewportCommand, vec2};
 use crate::convert::{self, CHARSETS, Rgb, Settings};
 use crate::desktop::Menu;
 use crate::device::{self, Device};
-#[cfg(target_os = "linux")]
 use crate::dnd;
 use crate::lang::{self, LANGUAGES, texts};
 use crate::system::{self, show_file, user_dir};
@@ -93,7 +92,6 @@ impl Form {
 enum Msg {
     Open(PathBuf),
     DialogClosed,
-    #[cfg(target_os = "linux")]
     Hover(bool),
     Cameras(Vec<Device>),
     Saved(Result<PathBuf, String>),
@@ -113,8 +111,6 @@ pub struct App {
     mirror: bool,
     original: bool,
     cameras: Vec<Device>,
-    /// The first search for cameras is still running
-    first: bool,
     /// Device files at the last look, to notice cameras being plugged in
     paths: Vec<PathBuf>,
     looked: Instant,
@@ -132,7 +128,6 @@ pub struct App {
     fullscreen: bool,
     dialog: Option<Dialog>,
     status: Option<(String, Option<PathBuf>, Instant)>,
-    #[cfg(target_os = "linux")]
     listener: Option<dnd::Listener>,
     /// Set when there is no menu entry yet
     pub menu: Option<Menu>,
@@ -143,7 +138,6 @@ impl App {
         let (tx, rx) = channel();
         let ctx = cc.egui_ctx.clone();
         style(&ctx);
-        #[cfg(target_os = "linux")]
         let listener = wayland_display(cc).and_then(|display| {
             let (tx, ctx) = (tx.clone(), ctx.clone());
             // SAFETY: the window owns the connection, on_exit stops the listener before it goes
@@ -160,12 +154,7 @@ impl App {
                 })
             }
         });
-        // Elsewhere this takes too long to wait for it
-        let cameras = if cfg!(target_os = "linux") {
-            device::cameras()
-        } else {
-            Vec::new()
-        };
+        let cameras = device::cameras();
         let source = match (file, cameras.first()) {
             (Some(f), _) => Source::Video(f),
             (None, Some(c)) => Source::Camera(c.path.clone()),
@@ -179,7 +168,6 @@ impl App {
             mirror: true,
             original: false,
             cameras,
-            first: !cfg!(target_os = "linux"),
             paths: device::paths(),
             looked: Instant::now(),
             source: source.clone(),
@@ -195,14 +183,10 @@ impl App {
             fullscreen: false,
             dialog: None,
             status: None,
-            #[cfg(target_os = "linux")]
             listener,
             menu: Menu::find().filter(Menu::is_missing),
         };
         app.start(source);
-        if app.first {
-            app.look();
-        }
         app
     }
 
@@ -327,16 +311,9 @@ impl App {
                 self.start(Source::Video(p));
             }
             Msg::DialogClosed => self.file_dialog = false,
-            #[cfg(target_os = "linux")]
             Msg::Hover(h) => self.hover = h,
             Msg::Cameras(list) => {
                 self.cameras = list;
-                if std::mem::take(&mut self.first)
-                    && self.source == Source::Test
-                    && let Some(c) = self.cameras.first()
-                {
-                    self.start(Source::Camera(c.path.clone()));
-                }
             }
             Msg::Saved(r) => {
                 self.saving = false;
@@ -739,11 +716,7 @@ impl App {
                     close = ui.button("OK").clicked();
                 }
                 Dialog::SetUp => {
-                    let (text, ok) = if cfg!(target_os = "linux") {
-                        (&t.setup_text, &t.setup_ok)
-                    } else {
-                        (&t.obs_text, &t.obs_open)
-                    };
+                    let (text, ok) = (&t.setup_text, &t.setup_ok);
                     ui.label(text);
                     ui.add_space(10.0);
                     ui.add_enabled_ui(!self.setting_up, |ui| {
@@ -791,10 +764,7 @@ impl eframe::App for App {
             let sink = sink.lock().unwrap().take();
             _ = sink.map(Sink::close);
         }
-        #[cfg(target_os = "linux")]
-        {
-            self.listener = None;
-        }
+        self.listener = None;
     }
 }
 
@@ -880,7 +850,6 @@ fn globe(ui: &mut egui::Ui) -> egui::Response {
     response
 }
 
-#[cfg(target_os = "linux")]
 fn wayland_display(cc: &eframe::CreationContext) -> Option<*mut std::ffi::c_void> {
     use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
     match cc.display_handle().ok()?.as_raw() {

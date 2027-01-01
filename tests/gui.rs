@@ -148,11 +148,7 @@ fn everything() {
     if asciiris::device::virtual_camera().is_none() {
         click(&mut h, &texts().cam_on);
         let t = texts();
-        let ok = if cfg!(target_os = "linux") {
-            &t.setup_ok
-        } else {
-            &t.obs_open
-        };
+        let ok = &t.setup_ok;
         h.get_by_label(ok);
         shot(&mut h, "setup.png");
         click(&mut h, &texts().cancel);
