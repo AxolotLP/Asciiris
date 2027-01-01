@@ -1,3 +1,5 @@
+// No console window on Windows
+#![windows_subsystem = "windows"]
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -13,6 +15,7 @@ Options:
   -V, --version     version";
 
 fn main() -> ExitCode {
+    asciiris::system::use_console();
     let arg = std::env::args_os().nth(1);
     match arg.as_ref().and_then(|a| a.to_str()) {
         Some("-h" | "--help") => println!("{HELP}"),
@@ -23,7 +26,7 @@ fn main() -> ExitCode {
         }
         _ => {
             if let Err(e) = asciiris::gui::run(arg.map(PathBuf::from)) {
-                eprintln!("Error: {e}");
+                asciiris::system::fatal(&e);
                 return ExitCode::FAILURE;
             }
         }

@@ -56,3 +56,5 @@ err_camera = A virtuális kamera leállt
 retry = Kattints az újrapróbáláshoz
 menu_add = Hozzáadás az alkalmazásmenühöz
 menu_added = Hozzáadva az alkalmazásmenühöz. Az ikon a következő indításkor jelenik meg.
+obs_text = Más programok csak virtuális kamerán keresztül látják az ASCII-képet. Az Asciiris az ingyenes OBS Studio kameráját használja.\n\nTelepítse az OBS Studiót, kattintson ott egyszer a „Virtuális kamera indítása” gombra, majd zárja be. Ezután próbálja újra itt.
+obs_open = OBS Studio letöltése

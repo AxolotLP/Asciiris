@@ -10,7 +10,12 @@ use std::time::{Duration, Instant};
 
 use crate::axolotl;
 use crate::convert::{self, Levels, Rgb, Settings};
-use crate::device::{Announcement, Device};
+#[cfg(target_os = "linux")]
+use crate::device::Announcement;
+use crate::device::Device;
+#[cfg(not(target_os = "linux"))]
+use crate::feed::Feed;
+use crate::system;
 
 /// Size at which sources are read; the character grid is coarser anyway
 const W: usize = 640;
@@ -43,18 +48,8 @@ pub struct Shared {
     pub recording: Mutex<Option<Sink>>,
 }
 
-/// FFmpeg next to the program, otherwise the one of the system
 fn ffmpeg() -> Command {
-    let exe = std::env::var_os("ASCII_FFMPEG")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            std::env::current_exe()
-                .ok()
-                .and_then(|e| Some(e.parent()?.join("ffmpeg")))
-                .filter(|p| p.is_file())
-                .unwrap_or_else(|| "ffmpeg".into())
-        });
-    let mut cmd = Command::new(exe);
+    let mut cmd = system::ffmpeg();
     cmd.args(["-nostdin", "-hide_banner", "-v", "error"]);
     cmd
 }
@@ -143,11 +138,20 @@ impl Worker {
     fn camera(&mut self, path: &Path) -> Result<(), String> {
         let mut error = String::new();
         // Most cameras only reach a high frame rate with MJPEG, but not all of them offer it
-        for format in [&["-input_format", "mjpeg"][..], &[]] {
+        let size = ["-framerate", FPS, "-video_size", "1280x720"];
+        let (system, mjpeg): (_, &[&str]) = if cfg!(windows) {
+            ("dshow", &["-vcodec", "mjpeg"])
+        } else if cfg!(target_os = "macos") {
+            ("avfoundation", &[])
+        } else {
+            ("v4l2", &["-input_format", "mjpeg"])
+        };
+        let last: &[&str] = if cfg!(windows) { &[] } else { &size[..2] };
+        for options in [&[mjpeg, &size].concat()[..], &size, last] {
             let mut cmd = ffmpeg();
-            cmd.args(["-fflags", "nobuffer", "-f", "v4l2"])
-                .args(format)
-                .args(["-framerate", FPS, "-video_size", "1280x720", "-i"])
+            cmd.args(["-fflags", "nobuffer", "-f", system])
+                .args(options)
+                .arg("-i")
                 .arg(path);
             match self.read(cmd) {
                 Err((false, e)) => error = e,
@@ -160,7 +164,8 @@ impl Worker {
 
     fn video(&mut self, path: &Path) -> Result<(), String> {
         let mut cmd = ffmpeg();
-        cmd.args(["-re", "-stream_loop", "-1", "-i"]).arg(path);
+        cmd.args(["-re", "-stream_loop", "-1"]);
+        system::input(&mut cmd, path);
         self.read(cmd).map_err(|e| e.1)
     }
 
@@ -181,14 +186,13 @@ impl Worker {
         let errors = collect(child.stderr.take().expect("stderr is piped"));
         *self.child.lock().unwrap() = Some(child);
         let mut any = false;
-        let mut data = vec![0; W * H * 3];
-        while !self.stop.load(Relaxed) && out.read_exact(&mut data).is_ok() {
+        while !self.stop.load(Relaxed) {
+            let mut data = vec![0; W * H * 3];
+            if out.read_exact(&mut data).is_err() {
+                break;
+            }
             any = true;
-            self.frame(Rgb {
-                w: W,
-                h: H,
-                data: data.clone(),
-            });
+            self.frame(Rgb { w: W, h: H, data });
         }
         drop(out);
         if let Some(mut c) = self.child.lock().unwrap().take() {
@@ -238,10 +242,12 @@ pub struct Sink {
     frames: Option<SyncSender<Arc<Rgb>>>,
     thread: JoinHandle<Result<(), String>>,
     size: (usize, usize),
+    #[cfg(target_os = "linux")]
     announcement: Option<Announcement>,
 }
 
 impl Sink {
+    #[cfg(target_os = "linux")]
     pub fn camera(device: &Device, size: (usize, usize)) -> Result<Self, String> {
         let mut cmd = Self::input(size, &["-framerate", FPS]);
         cmd.args(["-f", "v4l2", "-pix_fmt", "yuv420p"])
@@ -249,6 +255,18 @@ impl Sink {
         let mut sink = Self::start(cmd, size)?;
         sink.announcement = Some(Announcement::start(device));
         Ok(sink)
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    pub fn camera(_: &Device, size: (usize, usize)) -> Result<Self, String> {
+        let mut feed = Feed::open(size)?;
+        let (tx, rx) = sync_channel::<Arc<Rgb>>(2);
+        let thread = std::thread::spawn(move || rx.iter().try_for_each(|f| feed.push(&f)));
+        Ok(Self {
+            frames: Some(tx),
+            thread,
+            size,
+        })
     }
 
     pub fn recording(path: &Path, size: (usize, usize)) -> Result<Self, String> {
@@ -296,6 +314,7 @@ impl Sink {
             frames: Some(tx),
             thread,
             size,
+            #[cfg(target_os = "linux")]
             announcement: None,
         })
     }
@@ -316,7 +335,10 @@ impl Sink {
 
     /// Waits until everything has been written
     pub fn close(mut self) -> Result<(), String> {
-        self.announcement = None;
+        #[cfg(target_os = "linux")]
+        {
+            self.announcement = None;
+        }
         self.frames = None;
         self.thread.join().unwrap_or_else(|_| Err(String::new()))
     }

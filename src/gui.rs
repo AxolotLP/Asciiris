@@ -1,6 +1,5 @@
 //! Interface
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -12,8 +11,10 @@ use eframe::egui::{TextureOptions, ViewportCommand, vec2};
 use crate::convert::{self, CHARSETS, Rgb, Settings};
 use crate::desktop::Menu;
 use crate::device::{self, Device};
+#[cfg(target_os = "linux")]
 use crate::dnd;
 use crate::lang::{self, LANGUAGES, texts};
+use crate::system::{self, show_file, user_dir};
 use crate::video::{Engine, Frame, Shared, Sink, Source};
 
 const NAME: &str = "Asciiris";
@@ -92,7 +93,9 @@ impl Form {
 enum Msg {
     Open(PathBuf),
     DialogClosed,
+    #[cfg(target_os = "linux")]
     Hover(bool),
+    Cameras(Vec<Device>),
     Saved(Result<PathBuf, String>),
     SetUp(Result<bool, String>),
 }
@@ -110,6 +113,8 @@ pub struct App {
     mirror: bool,
     original: bool,
     cameras: Vec<Device>,
+    /// The first search for cameras is still running
+    first: bool,
     /// Device files at the last look, to notice cameras being plugged in
     paths: Vec<PathBuf>,
     looked: Instant,
@@ -127,6 +132,7 @@ pub struct App {
     fullscreen: bool,
     dialog: Option<Dialog>,
     status: Option<(String, Option<PathBuf>, Instant)>,
+    #[cfg(target_os = "linux")]
     listener: Option<dnd::Listener>,
     /// Set when there is no menu entry yet
     pub menu: Option<Menu>,
@@ -137,6 +143,7 @@ impl App {
         let (tx, rx) = channel();
         let ctx = cc.egui_ctx.clone();
         style(&ctx);
+        #[cfg(target_os = "linux")]
         let listener = wayland_display(cc).and_then(|display| {
             let (tx, ctx) = (tx.clone(), ctx.clone());
             // SAFETY: the window owns the connection, on_exit stops the listener before it goes
@@ -153,7 +160,12 @@ impl App {
                 })
             }
         });
-        let cameras = device::cameras();
+        // Elsewhere this takes too long to wait for it
+        let cameras = if cfg!(target_os = "linux") {
+            device::cameras()
+        } else {
+            Vec::new()
+        };
         let source = match (file, cameras.first()) {
             (Some(f), _) => Source::Video(f),
             (None, Some(c)) => Source::Camera(c.path.clone()),
@@ -167,6 +179,7 @@ impl App {
             mirror: true,
             original: false,
             cameras,
+            first: !cfg!(target_os = "linux"),
             paths: device::paths(),
             looked: Instant::now(),
             source: source.clone(),
@@ -182,10 +195,14 @@ impl App {
             fullscreen: false,
             dialog: None,
             status: None,
+            #[cfg(target_os = "linux")]
             listener,
             menu: Menu::find().filter(Menu::is_missing),
         };
         app.start(source);
+        if app.first {
+            app.look();
+        }
         app
     }
 
@@ -196,6 +213,11 @@ impl App {
             _ = tx.send(job());
             ctx.request_repaint();
         });
+    }
+
+    /// Searches for cameras
+    fn look(&self) {
+        self.background(|| Msg::Cameras(device::cameras()));
     }
 
     fn say(&mut self, text: impl Into<String>, file: Option<PathBuf>) {
@@ -238,7 +260,7 @@ impl App {
                 .set_title(&texts().open_video)
                 .add_filter(&texts().videos, &exts)
                 .add_filter(&texts().filter_all, &["*"])
-                .set_directory(user_dir("VIDEOS"))
+                .set_directory(user_dir(true))
                 .pick_file()
                 .map_or(Msg::DialogClosed, Msg::Open)
         });
@@ -271,7 +293,7 @@ impl App {
 
     fn take_photo(&mut self) {
         let Some(f) = self.shown.clone() else { return };
-        let path = new_file("PICTURES", "png");
+        let path = new_file("png");
         self.background(move || {
             let (w, h) = (f.ascii.w as u32, f.ascii.h as u32);
             let r = image::save_buffer(&path, &f.ascii.data, w, h, image::ColorType::Rgb8);
@@ -280,7 +302,7 @@ impl App {
     }
 
     fn start_recording(&mut self) {
-        let path = new_file("VIDEOS", "mp4");
+        let path = new_file("mp4");
         match Sink::recording(&path, SIZES[self.form.size].1) {
             Ok(s) => {
                 *self.shared.recording.lock().unwrap() = Some(s);
@@ -305,7 +327,17 @@ impl App {
                 self.start(Source::Video(p));
             }
             Msg::DialogClosed => self.file_dialog = false,
+            #[cfg(target_os = "linux")]
             Msg::Hover(h) => self.hover = h,
+            Msg::Cameras(list) => {
+                self.cameras = list;
+                if std::mem::take(&mut self.first)
+                    && self.source == Source::Test
+                    && let Some(c) = self.cameras.first()
+                {
+                    self.start(Source::Camera(c.path.clone()));
+                }
+            }
             Msg::Saved(r) => {
                 self.saving = false;
                 match r {
@@ -353,7 +385,7 @@ impl App {
             let paths = device::paths();
             if paths != self.paths {
                 self.paths = paths;
-                self.cameras = device::cameras();
+                self.look();
             }
         }
         self.ctx.request_repaint_after(Duration::from_secs(2));
@@ -503,7 +535,7 @@ impl App {
                     video = ui.selectable_label(false, &t.open_video).clicked();
                 });
             if r.response.labelled_by(id).clicked() {
-                self.cameras = device::cameras();
+                self.look();
             }
         });
         if let Some(s) = new {
@@ -707,11 +739,16 @@ impl App {
                     close = ui.button("OK").clicked();
                 }
                 Dialog::SetUp => {
-                    ui.label(&t.setup_text);
+                    let (text, ok) = if cfg!(target_os = "linux") {
+                        (&t.setup_text, &t.setup_ok)
+                    } else {
+                        (&t.obs_text, &t.obs_open)
+                    };
+                    ui.label(text);
                     ui.add_space(10.0);
                     ui.add_enabled_ui(!self.setting_up, |ui| {
                         ui.horizontal(|ui| {
-                            set_up = ui.button(&t.setup_ok).clicked();
+                            set_up = ui.button(ok).clicked();
                             close = ui.button(&t.cancel).clicked();
                         });
                     });
@@ -754,7 +791,10 @@ impl eframe::App for App {
             let sink = sink.lock().unwrap().take();
             _ = sink.map(Sink::close);
         }
-        self.listener = None;
+        #[cfg(target_os = "linux")]
+        {
+            self.listener = None;
+        }
     }
 }
 
@@ -782,24 +822,10 @@ fn language(ui: &mut egui::Ui) {
 }
 
 /// Unused file name with date and time
-fn new_file(kind: &str, ext: &str) -> PathBuf {
-    let dir = user_dir(kind);
-    // SAFETY: localtime_r only writes to the given struct, all zeros is valid for it
-    let t = unsafe {
-        let now = libc::time(std::ptr::null_mut());
-        let mut t = std::mem::zeroed();
-        libc::localtime_r(&raw const now, &raw mut t);
-        t
-    };
-    let name = format!(
-        "{NAME}_{:04}-{:02}-{:02}_{:02}-{:02}-{:02}",
-        t.tm_year + 1900,
-        t.tm_mon + 1,
-        t.tm_mday,
-        t.tm_hour,
-        t.tm_min,
-        t.tm_sec
-    );
+fn new_file(ext: &str) -> PathBuf {
+    let dir = user_dir(ext == "mp4");
+    let [year, month, day, hour, minute, second] = system::now();
+    let name = format!("{NAME}_{year:04}-{month:02}-{day:02}_{hour:02}-{minute:02}-{second:02}");
     (1..)
         .map(|n| match n {
             1 => dir.join(format!("{name}.{ext}")),
@@ -854,21 +880,7 @@ fn globe(ui: &mut egui::Ui) -> egui::Response {
     response
 }
 
-fn show_file(path: &Path) {
-    if let Ok(mut c) = Command::new("xdg-open").arg(path).spawn() {
-        std::thread::spawn(move || c.wait());
-    }
-}
-
-/// The user's folder for pictures or videos
-fn user_dir(kind: &str) -> PathBuf {
-    let home = std::env::home_dir().unwrap_or_else(|| "/".into());
-    let out = Command::new("xdg-user-dir").arg(kind).output().ok();
-    out.map(|o| PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()))
-        .filter(|p| p.is_dir())
-        .unwrap_or(home)
-}
-
+#[cfg(target_os = "linux")]
 fn wayland_display(cc: &eframe::CreationContext) -> Option<*mut std::ffi::c_void> {
     use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
     match cc.display_handle().ok()?.as_raw() {

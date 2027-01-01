@@ -56,3 +56,5 @@ err_camera = La fotocamera virtuale si è fermata
 retry = Fai clic per riprovare
 menu_add = Aggiungi al menu delle app
 menu_added = Aggiunta al menu delle app. L’icona apparirà al prossimo avvio.
+obs_text = Gli altri programmi vedono l’immagine ASCII solo tramite una fotocamera virtuale. Asciiris usa quella dell’app gratuita OBS Studio.\n\nInstalla OBS Studio, fai clic una volta su “Avvia fotocamera virtuale” e chiudilo. Poi riprova qui.
+obs_open = Scarica OBS Studio

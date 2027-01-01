@@ -56,3 +56,5 @@ err_camera = Den virtuella kameran har stoppats
 retry = Klicka för att försöka igen
 menu_add = Lägg till i appmenyn
 menu_added = Tillagd i appmenyn. Ikonen visas nästa gång appen startas.
+obs_text = Andra program ser ASCII-bilden bara genom en virtuell kamera. Asciiris använder den i gratisappen OBS Studio.\n\nInstallera OBS Studio, klicka en gång på ”Starta virtuell kamera” där och stäng det igen. Försök sedan igen här.
+obs_open = Hämta OBS Studio

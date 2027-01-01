@@ -56,3 +56,5 @@ err_camera = Camera virtuală s-a oprit
 retry = Clic pentru a încerca din nou
 menu_add = Adaugă în meniul de aplicații
 menu_added = Adăugat în meniul de aplicații. Pictograma apare la următoarea pornire.
+obs_text = Celelalte programe văd imaginea ASCII doar printr-o cameră virtuală. Asciiris o folosește pe cea a aplicației gratuite OBS Studio.\n\nInstalează OBS Studio, apasă acolo o dată pe „Pornește camera virtuală” și închide-l. Apoi încearcă din nou aici.
+obs_open = Obține OBS Studio

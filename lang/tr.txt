@@ -56,3 +56,5 @@ err_camera = Sanal kamera durdu
 retry = Yeniden denemek için tıklayın
 menu_add = Uygulama menüsüne ekle
 menu_added = Uygulama menüsüne eklendi. Simge bir sonraki başlatmada görünür.
+obs_text = Diğer programlar ASCII görüntüsünü yalnızca sanal bir kamera üzerinden görebilir. Asciiris, ücretsiz OBS Studio uygulamasının kamerasını kullanır.\n\nOBS Studio’yu kurun, orada bir kez “Sanal Kamerayı Başlat” düğmesine tıklayın ve kapatın. Sonra burada yeniden deneyin.
+obs_open = OBS Studio’yu edinin

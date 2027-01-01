@@ -17,10 +17,14 @@ fetch imageio_ffmpeg.whl $PYPI/5d/14/3b70aad546d18016d41ab45f41046ea0ab857a9b353
     4749aa8d7c46c0c194373e97d0dba0b8cee66cd1c4fcea84a91ac37d46f79dc1
 fetch ziglang.whl $PYPI/59/e3/2a34676370a11c36b7cd04ffb2439c1089c0530cf4b01408c77cf7f8d9c3/ziglang-0.17.1-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.musllinux_1_1_x86_64.whl \
     ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54
-[ -f "$D/appimagetool" ] || curl -fL -o "$D/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-chmod +x "$D/appimagetool"
+fetch appimagetool-1.9.1 https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage \
+    ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+fetch runtime-20251108 https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 \
+    2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+chmod +x "$D/appimagetool-1.9.1"
 if [ ! -x "$CARGO_HOME/bin/cargo" ]; then
-    curl -fL -o "$D/rustup-init" https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init
+    fetch rustup-init https://static.rust-lang.org/rustup/archive/1.29.4/x86_64-unknown-linux-gnu/rustup-init \
+        dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
     chmod +x "$D/rustup-init"
     "$D/rustup-init" -y --no-modify-path --profile minimal -c clippy -c rustfmt
 fi
@@ -36,30 +40,12 @@ export RUSTFLAGS="--remap-path-prefix=$P=. --remap-path-prefix=$CARGO_HOME=cargo
 cd "$P"
 cargo zigbuild --release --locked --target x86_64-unknown-linux-gnu.2.28
 
-rm -rf "$A"; mkdir -p "$A/usr/bin" "$A/usr/share/licenses/crates"
+rm -rf "$A"; mkdir -p "$A/usr/bin" "$A/usr/share/licenses"
 cp "$CARGO_TARGET_DIR/x86_64-unknown-linux-gnu/release/asciiris" "$A/usr/bin/"
 cp build/ffmpeg/imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-* "$A/usr/bin/ffmpeg"
 chmod 755 "$A/usr/bin/"*
 cp -r LICENSE THIRD_PARTY.md licenses assets/LiberationMono-LICENSE.txt "$A/usr/share/licenses/"
-# License texts of all linked Rust crates
-cargo metadata --format-version 1 --locked --filter-platform x86_64-unknown-linux-gnu > build/metadata.json
-cargo tree --locked -e normal --target x86_64-unknown-linux-gnu --prefix none -f '{p}' > build/crates.txt
-python3 -I - "$A/usr/share/licenses/crates" <<'E'
-import json, pathlib, shutil, sys
-out = pathlib.Path(sys.argv[1])
-used = {tuple(l.split()[:2]) for l in open("build/crates.txt") if l.strip()}
-index = []
-for p in json.load(open("build/metadata.json"))["packages"]:
-    if (p["name"], "v" + p["version"]) not in used or p["name"] == "asciiris":
-        continue
-    index.append(f'{p["name"]} {p["version"]}: {p["license"] or "see file"} – {p["repository"] or ""}')
-    for f in pathlib.Path(p["manifest_path"]).parent.iterdir():
-        if f.is_file() and f.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "UNLICENSE")):
-            d = out / f'{p["name"]}-{p["version"]}'
-            d.mkdir(exist_ok=True)
-            shutil.copyfile(f, d / f.name)
-(out / "INDEX.txt").write_text("\n".join(sorted(index)) + "\n")
-E
+python3 packaging/licenses.py x86_64-unknown-linux-gnu "$A/usr/share/licenses/crates"
 cp assets/asciiris.png "$A/"; ln -s asciiris.png "$A/.DirIcon"
 ln -s usr/bin/asciiris "$A/AppRun"
 cat > "$A/asciiris.desktop" <<'E'
@@ -75,6 +61,6 @@ Categories=AudioVideo;Video;
 StartupWMClass=asciiris
 E
 desktop-file-validate "$A/asciiris.desktop"
-ARCH=x86_64 "$D/appimagetool" --no-appstream "$A" "$P/build/new.AppImage"
+ARCH=x86_64 "$D/appimagetool-1.9.1" --no-appstream --runtime-file "$D/runtime-20251108" "$A" "$P/build/new.AppImage"
 # Rename instead of overwriting so a running app does not crash
 mv -f "$P/build/new.AppImage" "$OUT"

@@ -62,6 +62,7 @@ pub struct Rgb {
 /// Characters sorted by coverage
 pub struct Glyphs {
     pub chars: Vec<char>,
+    /// Coverage of every pixel, once per color channel. Empty for characters without ink
     tiles: Vec<Vec<u8>>,
     cover: Vec<f32>,
 }
@@ -107,6 +108,22 @@ fn draw_tile(font: &FontRef, c: char, cell_w: u32, cell_h: u32) -> Vec<u8> {
     tile
 }
 
+fn channels(tile: &[u8]) -> Vec<u8> {
+    if tile.iter().all(|&a| a == 0) {
+        return Vec::new();
+    }
+    tile.iter().flat_map(|&a| [a; 3]).collect()
+}
+
+/// Mixes the color of a character with the background, both already as distance from it
+fn blend(out: &mut [u8], color: &[u8], cover: &[u8], bg: u8) {
+    for ((o, &c), &a) in out.iter_mut().zip(color).zip(cover) {
+        let v = u16::from(c) * u16::from(a);
+        // The same as v / 255
+        *o = bg ^ ((v + 1 + (v >> 8)) >> 8) as u8;
+    }
+}
+
 pub fn glyphs(charset: &str, cell_w: u32) -> Arc<Glyphs> {
     let key = (charset.to_owned(), cell_w);
     let mut cache = CACHE.lock().unwrap();
@@ -141,7 +158,7 @@ pub fn glyphs(charset: &str, cell_w: u32) -> Arc<Glyphs> {
     let g = Arc::new(Glyphs {
         cover: all.iter().map(|g| (g.2 - lo) / span).collect(),
         chars: all.iter().map(|g| g.0).collect(),
-        tiles: all.into_iter().map(|g| g.1).collect(),
+        tiles: all.into_iter().map(|g| channels(&g.1)).collect(),
     });
     if cache.len() >= 16 {
         cache.clear();
@@ -210,30 +227,33 @@ pub fn render(cells: &Rgb, s: &Settings, levels: Levels) -> Rgb {
     let g = glyphs(&s.charset, cell_w);
     let (cw, ch) = (cell_w as usize, cell_height(cell_w) as usize);
     let (w, h) = (cells.w * cw, cells.h * ch);
-    let bg = if s.light_bg { 255i32 } else { 0 };
-    let mut out = vec![bg as u8; w * h * 3];
+    let bg = if s.light_bg { 255u8 } else { 0 };
+    let mut out = vec![bg; w * h * 3];
+    // Characters cover only part of the area: brighten the colors, depending on the brightest channel
+    let brighter: [f32; 256] = std::array::from_fn(|peak| {
+        let peak = peak.max(1) as f32;
+        (peak / 255.0 / levels.1).min(1.0).powf(0.4) * 255.0 / peak
+    });
     let line = |(row, line): (&[u8], &mut [u8])| {
+        let mut ink = vec![0; cw * 3];
         for (col, p) in row.chunks_exact(3).enumerate() {
             let tile = &g.tiles[glyph_index(&g, s, levels, p)];
+            if tile.is_empty() {
+                continue;
+            }
             let color = s.color.unwrap_or_else(|| {
                 if s.light_bg {
                     return [p[0], p[1], p[2]];
                 }
-                // Characters cover only part of the area: brighten the colors
-                let peak = f32::from(p[0].max(p[1]).max(p[2]).max(1));
-                let k = (peak / 255.0 / levels.1).min(1.0).powf(0.4) * 255.0 / peak;
+                let k = brighter[usize::from(p[0].max(p[1]).max(p[2]))];
                 [0, 1, 2].map(|i| (f32::from(p[i]) * k).min(255.0) as u8)
             });
-            for (y, alphas) in tile.chunks_exact(cw).enumerate() {
+            for px in ink.chunks_exact_mut(3) {
+                px.copy_from_slice(&color.map(|c| c ^ bg));
+            }
+            for (y, cover) in tile.chunks_exact(cw * 3).enumerate() {
                 let start = (y * w + col * cw) * 3;
-                let dst = &mut line[start..start + cw * 3];
-                for (d, &a) in dst.chunks_exact_mut(3).zip(alphas) {
-                    if a > 0 {
-                        for i in 0..3 {
-                            d[i] = (bg + (i32::from(color[i]) - bg) * i32::from(a) / 255) as u8;
-                        }
-                    }
-                }
+                blend(&mut line[start..start + cw * 3], &ink, cover, bg);
             }
         }
     };
@@ -242,19 +262,20 @@ pub fn render(cells: &Rgb, s: &Settings, levels: Levels) -> Rgb {
         .par_chunks_exact(cells.w * 3)
         .zip(out.par_chunks_exact_mut(w * ch * 3))
         .for_each(line);
-    crop(&Rgb { w, h, data: out }, s.size)
+    crop(Rgb { w, h, data: out }, s.size)
 }
 
 /// Cuts out the center
-fn crop(im: &Rgb, (w, h): (usize, usize)) -> Rgb {
-    let (x, y) = ((im.w - w) / 2, (im.h - h) / 2);
-    let lines = im.data.chunks_exact(im.w * 3).skip(y).take(h);
-    let data = lines.flat_map(|l| &l[x * 3..(x + w) * 3]).copied();
-    Rgb {
-        w,
-        h,
-        data: data.collect(),
+fn crop(im: Rgb, (w, h): (usize, usize)) -> Rgb {
+    if (im.w, im.h) == (w, h) {
+        return im;
     }
+    let (x, y) = ((im.w - w) / 2, (im.h - h) / 2);
+    let mut data = Vec::with_capacity(w * h * 3);
+    for line in im.data.chunks_exact(im.w * 3).skip(y).take(h) {
+        data.extend_from_slice(&line[x * 3..(x + w) * 3]);
+    }
+    Rgb { w, h, data }
 }
 
 fn weights(from: usize, to: usize) -> Vec<(usize, Vec<f32>)> {

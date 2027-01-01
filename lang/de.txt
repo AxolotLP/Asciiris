@@ -56,3 +56,5 @@ err_camera = Die virtuelle Kamera wurde beendet
 retry = Zum erneuten Versuch klicken
 menu_add = Zum App-Menü hinzufügen
 menu_added = Zum App-Menü hinzugefügt. Das Icon erscheint beim nächsten Start.
+obs_text = Andere Programme sehen das ASCII-Bild nur über eine virtuelle Kamera. Asciiris nutzt dafür die der kostenlosen App OBS Studio.\n\nInstalliere OBS Studio, klicke dort einmal auf „Virtuelle Kamera starten“ und schließe es wieder. Versuche es danach hier noch einmal.
+obs_open = OBS Studio holen

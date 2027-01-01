@@ -56,3 +56,5 @@ err_camera = Virtuální kamera se zastavila
 retry = Kliknutím to zkusíte znovu
 menu_add = Přidat do nabídky aplikací
 menu_added = Přidáno do nabídky aplikací. Ikona se objeví při příštím spuštění.
+obs_text = Ostatní programy vidí obraz ASCII jen přes virtuální kameru. Asciiris používá kameru bezplatné aplikace OBS Studio.\n\nNainstalujte OBS Studio, jednou tam klikněte na „Spustit virtuální kameru“ a zase ho zavřete. Potom to zde zkuste znovu.
+obs_open = Získat OBS Studio

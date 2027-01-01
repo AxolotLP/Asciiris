@@ -56,3 +56,5 @@ err_camera = De virtuele camera is gestopt
 retry = Klik om het opnieuw te proberen
 menu_add = Toevoegen aan app-menu
 menu_added = Toegevoegd aan het app-menu. Het pictogram verschijnt bij de volgende start.
+obs_text = Andere programma’s zien het ASCII-beeld alleen via een virtuele camera. Asciiris gebruikt die van de gratis app OBS Studio.\n\nInstalleer OBS Studio, klik daar één keer op “Virtuele camera starten” en sluit het weer. Probeer het daarna hier opnieuw.
+obs_open = OBS Studio downloaden

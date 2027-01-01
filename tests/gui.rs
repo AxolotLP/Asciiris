@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use asciiris::gui::App;
 use asciiris::lang::{self, LANGUAGES, texts};
+use asciiris::system::user_dir;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
@@ -59,6 +60,10 @@ fn everything() {
         std::env::set_var("HOME", dir);
         std::env::set_var("XDG_CONFIG_HOME", dir);
     }
+    // On Windows and macOS these are the real folders, so only new files count
+    let (pictures, videos) = (user_dir(false), user_dir(true));
+    let before = [files(&pictures, "png"), files(&videos, "mp4")].concat();
+    assert!(before.is_empty(), "run this test with empty folders");
     let video = dir.join("clip.mkv");
     let ok = Command::new("ffmpeg")
         .args(["-nostdin", "-v", "error", "-f", "lavfi", "-i"])
@@ -110,7 +115,7 @@ fn everything() {
     wait(&mut h, "photo", |h| {
         h.query_by_label_contains("Saved:").is_some()
     });
-    let photo = files(dir, "png").remove(0);
+    let photo = files(&pictures, "png").remove(0);
     assert_eq!(image::image_dimensions(photo).unwrap(), (1280, 720));
     click(&mut h, &texts().record);
     spin(&mut h, 2.0);
@@ -119,20 +124,15 @@ fn everything() {
     wait(&mut h, "recording", |h| {
         h.query_by_label(&texts().saving).is_none()
     });
-    let probe = Command::new("ffprobe")
-        .args([
-            "-v",
-            "error",
-            "-show_entries",
-            "stream=width,height,duration",
-        ])
-        .args(["-of", "csv=p=0"])
-        .arg(files(dir, "mp4").remove(0))
+    let probe = Command::new("ffmpeg")
+        .args(["-hide_banner", "-i"])
+        .arg(files(&videos, "mp4").remove(0))
         .output()
         .unwrap();
-    let probe = String::from_utf8(probe.stdout).unwrap();
-    let length = probe.trim().strip_prefix("1280,720,").expect(&probe);
-    let length: f32 = length.parse().unwrap();
+    let probe = String::from_utf8(probe.stderr).unwrap();
+    assert!(probe.contains(" 1280x720"), "{probe}");
+    let length = probe.split_once("Duration: 00:00:").expect(&probe).1;
+    let length: f32 = length[..5].parse().unwrap();
     assert!((1.6..2.6).contains(&length), "{length}");
 
     // A short video keeps running in a loop
@@ -147,10 +147,16 @@ fn everything() {
     // Without the module the app explains what is missing
     if asciiris::device::virtual_camera().is_none() {
         click(&mut h, &texts().cam_on);
-        h.get_by_label(&texts().setup_ok);
+        let t = texts();
+        let ok = if cfg!(target_os = "linux") {
+            &t.setup_ok
+        } else {
+            &t.obs_open
+        };
+        h.get_by_label(ok);
         shot(&mut h, "setup.png");
         click(&mut h, &texts().cancel);
-        assert!(h.query_by_label(&texts().setup_ok).is_none());
+        assert!(h.query_by_label(ok).is_none());
     }
 }
 
