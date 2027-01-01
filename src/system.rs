@@ -1,4 +1,4 @@
-//! Everything that works differently on Linux, Windows and macOS.
+//! Everything special about Windows.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -10,14 +10,10 @@ const FORMATS: &str = "matroska,mov,avi,mpeg,mpegts,mpegvideo,h264,hevc,m4v,asf,
 
 /// A program without a black console window popping up on Windows
 fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
-    #[allow(unused_mut)]
     let mut cmd = Command::new(program);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    cmd.creation_flags(CREATE_NO_WINDOW);
     cmd
 }
 
@@ -46,13 +42,7 @@ pub fn input<'a>(cmd: &'a mut Command, path: &Path) -> &'a mut Command {
 
 /// Opens a file with the program the user has chosen for it
 pub fn show_file(path: &Path) {
-    let program = if cfg!(windows) {
-        "explorer.exe"
-    } else if cfg!(target_os = "macos") {
-        "/usr/bin/open"
-    } else {
-        "xdg-open"
-    };
+    let program = "explorer.exe";
     if let Ok(mut c) = Command::new(program).arg(path).spawn() {
         std::thread::spawn(move || c.wait());
     }
@@ -60,7 +50,6 @@ pub fn show_file(path: &Path) {
 
 /// Windows gives programs with a window no console. Use the one we were started from, if any
 pub fn use_console() {
-    #[cfg(windows)]
     // SAFETY: no pointers involved, failing is fine
     unsafe {
         use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
@@ -71,7 +60,6 @@ pub fn use_console() {
 /// Last message when there is no window to show it in
 pub fn fatal(text: &str) {
     eprintln!("Error: {text}");
-    #[cfg(not(target_os = "linux"))]
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
         .set_title(env!("CARGO_PKG_NAME"))
@@ -93,22 +81,6 @@ pub fn user_dir(videos: bool) -> PathBuf {
 
 /// Year, month, day, hour, minute and second on the user's clock
 pub fn now() -> [i32; 6] {
-    #[cfg(unix)]
-    // SAFETY: localtime_r only writes to the given struct, all zeros is valid for it
-    unsafe {
-        let now = libc::time(std::ptr::null_mut());
-        let mut t: libc::tm = std::mem::zeroed();
-        libc::localtime_r(&raw const now, &raw mut t);
-        [
-            t.tm_year + 1900,
-            t.tm_mon + 1,
-            t.tm_mday,
-            t.tm_hour,
-            t.tm_min,
-            t.tm_sec,
-        ]
-    }
-    #[cfg(windows)]
     // SAFETY: GetLocalTime only writes to the given struct, all zeros is valid for it
     unsafe {
         let mut t = std::mem::zeroed();

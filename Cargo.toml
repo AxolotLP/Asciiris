@@ -8,23 +8,6 @@ repository = "https://github.com/AxolotLP/Asciiris"
 publish = false
 
 [dependencies]
-ab_glyph = "0.2.33"
-eframe = { version = "0.38.1", default-features = false, features = ["glow", "wayland", "x11", "default_fonts", "accesskit"] }
-image = { version = "0.25.10", default-features = false, features = ["png"] }
-dirs = "7.0.0"
-rayon = "1.12.0"
-rfd = "0.18.0"
-sys-locale = "0.3.2"
-
-[target.'cfg(unix)'.dependencies]
-libc = "0.2"
-
-[target.'cfg(target_os = "linux")'.dependencies]
-raw-window-handle = "0.6"
-wayland-backend = { version = "0.3.17", features = ["client_system", "dlopen"] }
-wayland-client = "0.31.15"
-
-[target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Security",
@@ -33,8 +16,15 @@ windows-sys = { version = "0.101.0", features = [
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
 ] }
+ab_glyph = "0.2.33"
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "accesskit"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+dirs = "7.0.0"
+rayon = "1.12.0"
+rfd = "0.18.0"
+sys-locale = "0.3.2"
 
-[target.'cfg(windows)'.build-dependencies]
+[build-dependencies]
 winresource = "0.1"
 
 [dev-dependencies]

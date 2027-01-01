@@ -1,10 +1,8 @@
-//! Sends pictures to the virtual camera of OBS Studio (Windows and macOS).
+//! Sends pictures to the virtual camera of OBS Studio (Windows).
 use rayon::prelude::*;
 
 use crate::convert::Rgb;
 
-#[cfg_attr(windows, path = "feed_windows.rs")]
-#[cfg_attr(target_os = "macos", path = "feed_macos.rs")]
 mod target;
 pub use target::{Feed, exists};
 
